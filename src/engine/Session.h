@@ -421,6 +421,7 @@ namespace carthage::engine
         std::unique_ptr<plughost::Processes> processes;   // before the engine: outlives its plugins
         std::unique_ptr<tracktion::Engine> engine;
         std::array<TakeRecorder, AudioCallback::maxTakes> recorders;
+        std::array<TakeRecorder, AudioCallback::maxTakes> wetRecorders;   // each take's processed sound (5g), when asked for
         TakeRecorder& recorder { recorders[0] };   // the first take's, and the meters'
         LatencyProbe probe;
         SamplePreview preview;
@@ -497,9 +498,14 @@ namespace carthage::engine
         {
             tracktion::AudioTrack* channel = nullptr;
             juce::File file;
+            bool wet = false;        // its processed sound records too (wetRecorders, same slot)
+            double wetLatency = 0.0; // seconds the channel's plugins delay it
         };
 
         std::vector<ActiveTake> activeTakes;   // index = recorder slot
+
+        /** The processed take's tap on a channel (5g), if it has one. */
+        static class WetTap* wetTapOf (tracktion::AudioTrack&);
         std::vector<tracktion::EditItemID> lowLatencyFrozen;   // the plugins this mode froze
         void applyLowLatency();
         double takeKeepFrom = 0.0;

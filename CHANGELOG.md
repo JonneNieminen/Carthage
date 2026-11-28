@@ -11,6 +11,16 @@ Fixed or Removed. Write what the user can now do, not what the code does.
 ## Unreleased
 
 ### Added
+- Each plugin on a channel's Line shows how much of the CPU it uses once that reaches 5 %, and
+  hovering it gives the exact figure, wherever the plugin runs.
+- Export stems: switch on "Stems too" in the Export window (Cmd+R) for one file per channel
+  that plays into the mix, after its fader, plugins and sends but before the Pre-Master and
+  master. What plays into a channel is in its file, so the stems add up to the mix before the
+  master chain. They go in a folder beside the mix.
+- Record the processed sound beside the dry take: right-click a channel > Record processed
+  too. Each take then also records what comes out of the channel's plugins, onto a muted lane
+  below the take, playing straight to master; unmute it to hear it or to commit to it. The
+  channel's input must be heard for it.
 - Plugins run in their own processes, so a plugin that crashes no longer takes Carthage down.
   Its channel goes quiet for a moment, Carthage starts it again with its settings, and a card
   says which plugin it was; a plugin that crashes 3 times stays off until you open the project

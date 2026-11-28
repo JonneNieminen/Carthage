@@ -503,4 +503,14 @@ done, what is in hand, what is next. Keep it short; the details live in the comm
   process id, and Carthage lets the host's window come forward (macOS 14 yield, Windows
   AllowSetForegroundWindow).
 - O10 answered (W71): accepted for now, the workgroup for the hosts is built in phase 8.
-- Next: 5g (CPU per plugin, stems export, the processed sound recorded beside the dry).
+
+### 2026-11-29 (5g, W72)
+
+- CPU per plugin on the Line (host-measured for plugins in their own processes), stems export
+  (one render per stem, nulling exactly against the mix before master), the processed take
+  (WetTap, a muted lane below the take).
+- Found: Tracktion leaves a track out of a render if its output leads nowhere in it (sends and
+  all); `setOutputToNone` keeps a track's destination; copying a TrackOutput's state back is not
+  seen by it. All in W72.
+- Phase 5 is built: its exit checks and the owner's consolidated test are what is left
+  (instrument and live-input re-routing, a realistic session without dropouts).

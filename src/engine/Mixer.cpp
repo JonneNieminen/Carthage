@@ -1,4 +1,6 @@
 #include "Mixer.h"
+#include "plughost/PluginProxy.h"
+#include "WetTap.h"
 #include "SampleEdits.h"
 
 #include <set>
@@ -349,6 +351,21 @@ namespace carthage::editing
                 return v;
 
         return nullptr;
+    }
+
+    bool silenceOutputForRender (AudioTrack& t)
+    {
+        if (! playsToOutput (t))
+            return false;
+
+        setPlaysToOutput (t, false);   // the gate goes in without an undo step
+        return true;
+    }
+
+    void restoreOutputAfterRender (AudioTrack& t)
+    {
+        if (auto* gate = outputGateOf (t))
+            gate->state.getParent().removeChild (gate->state, nullptr);   // no undo step either
     }
 
     void setPlaysToOutput (AudioTrack& t, bool on)
@@ -959,6 +976,14 @@ namespace carthage::editing
 
     bool isArmed (const AudioTrack& t)   { return flag (t, armedProp); }
 
+    namespace
+    {
+        const juce::Identifier recordsProcessedProp ("carthageRecordsProcessed");
+    }
+
+    bool recordsProcessed (const AudioTrack& t)            { return flag (t, recordsProcessedProp); }
+    void setRecordsProcessed (AudioTrack& t, bool on)      { t.state.setProperty (recordsProcessedProp, on, undoOf (t.edit)); }
+
     void setArmed (AudioTrack& t, bool on)
     {
         if (on)
@@ -1025,7 +1050,8 @@ namespace carthage::editing
         bool isBuiltIn (const Plugin* p)
         {
             return dynamic_cast<const VolumeAndPanPlugin*> (p) != nullptr || dynamic_cast<const LevelMeterPlugin*> (p) != nullptr
-                || dynamic_cast<const AuxSendPlugin*> (p) != nullptr || dynamic_cast<const AuxReturnPlugin*> (p) != nullptr;
+                || dynamic_cast<const AuxSendPlugin*> (p) != nullptr || dynamic_cast<const AuxReturnPlugin*> (p) != nullptr
+                || dynamic_cast<const engine::WetTap*> (p) != nullptr;   // the processed take's tap, while recording
         }
     }
 
@@ -1381,6 +1407,15 @@ namespace carthage::editing
         ensurePreMaster (edit);
     }
 
+    double cpuOf (Plugin& plugin)
+    {
+        if (auto* ext = dynamic_cast<ExternalPlugin*> (&plugin))
+            if (auto* proxy = dynamic_cast<engine::plughost::PluginProxy*> (ext->getAudioPluginInstance()); proxy != nullptr && proxy->isInHost())
+                return proxy->hostCpuLoad();
+
+        return plugin.getCpuUsage();
+    }
+
     std::set<const AudioTrack*> livePath (Edit& edit, const AudioTrack* inputChannel)
     {
         std::set<const AudioTrack*> live;
@@ -1392,8 +1427,56 @@ namespace carthage::editing
         return live;
     }
 
+    namespace
+    {
+        /** The processed take's tap (5g): on a channel that records its processed sound, right
+            before its fader; on no other. Not an undo step: it changes nothing heard. */
+        void syncWetTaps (Edit& edit)
+        {
+            for (auto* ch : channels (edit))
+            {
+                engine::WetTap* tap = nullptr;
+                int fader = -1;
+
+                for (int i = 0; i < ch->pluginList.size(); ++i)
+                {
+                    if (auto* t = dynamic_cast<engine::WetTap*> (ch->pluginList[i]))
+                        tap = t;
+                    else if (fader < 0 && dynamic_cast<VolumeAndPanPlugin*> (ch->pluginList[i]) != nullptr)
+                        fader = i;
+                }
+
+                const auto remove = [] (engine::WetTap& t) { t.state.getParent().removeChild (t.state, nullptr); };   // no undo step
+
+                if (! recordsProcessed (*ch))
+                {
+                    if (tap != nullptr)
+                        remove (*tap);
+
+                    continue;
+                }
+
+                const auto at = fader < 0 ? -1 : fader;
+
+                if (tap != nullptr && ch->pluginList.indexOf (tap) == at - 1)
+                    continue;   // already right before the fader
+
+                if (tap != nullptr)
+                {
+                    remove (*tap);
+                    syncWetTaps (edit);   // the fader's index has moved: once more, from the start
+                    return;
+                }
+
+                if (auto plugin = edit.getPluginCache().createNewPlugin (engine::WetTap::xmlTypeName, {}))
+                    ch->pluginList.insertPlugin (plugin, at, nullptr);
+            }
+        }
+    }
+
     void syncMix (Edit& edit, const AudioTrack* inputChannel)
     {
+        syncWetTaps (edit);
         applyMutes (edit);
 
         // A plugin that delays its sound plays fully wet: Tracktion would mix its dry sound in

@@ -3,6 +3,7 @@
 #include "SampleEdits.h"
 #include "Trace.h"
 #include "Editing.h"
+#include "WetTap.h"
 #include "plughost/PluginProxy.h"
 
 #include <tracktion_graph/tracktion_graph.h>
@@ -78,6 +79,7 @@ namespace carthage::engine
 
         auto& pm = engine->getPluginManager();
         pm.createBuiltInType<FormantPlugin>();   // the sample editor's formant shift (4e)
+        pm.createBuiltInType<WetTap>();          // the processed take's tap (5g), never offered
 
         // Plugins in their own processes (5f): carthage-plughost sits beside carthage-scan.
         processes = std::make_unique<plughost::Processes> (scanner.getSiblingFile (scanner.getFileName().replace ("carthage-scan", "carthage-plughost")),
@@ -212,6 +214,9 @@ namespace carthage::engine
         // Eight seconds of FIFO: the writer drains it every few milliseconds, so this only matters
         // if the disk stalls. Allocated here, never on the audio thread.
         for (auto& r : recorders)
+            r.prepare (2, static_cast<int> (rate * 8.0));
+
+        for (auto& r : wetRecorders)
             r.prepare (2, static_cast<int> (rate * 8.0));
         probe.prepare (rate);
         preparedRate = rate;
@@ -643,6 +648,28 @@ namespace carthage::engine
             }
 
             activeTakes.push_back ({ ch, file });
+
+            // Its processed sound too, when asked for and heard (the tap hears what the plugins do).
+            if (editing::recordsProcessed (*ch) && editing::isMonitoring (*ch))
+                if (auto* tap = wetTapOf (*ch))
+                {
+                    const auto wetFile = front().recordings.getNonexistentChildFile (juce::File::createLegalFileName (name + " processed" + stamp), ".wav", false);
+                    TakeRecorder::Format wetFormat = format;
+                    wetFormat.numChannels = 2;
+
+                    if (wetRecorders[static_cast<size_t> (slot)].start (wetFile, wetFormat).wasOk())
+                    {
+                        double latency = 0.0;
+
+                        for (auto* p : editing::insertsOf (ch->pluginList))
+                            if (! editing::isBypassed (*p))
+                                latency += editing::latencyOf (*p);
+
+                        tap->recorder.store (&wetRecorders[static_cast<size_t> (slot)], std::memory_order_release);
+                        activeTakes.back().wet = true;
+                        activeTakes.back().wetLatency = latency;
+                    }
+                }
         }
 
         for (int slot = armed.size(); slot < AudioCallback::maxTakes; ++slot)
@@ -742,6 +769,17 @@ namespace carthage::engine
         for (size_t slot = 0; slot < activeTakes.size(); ++slot)
             results.push_back (recorders[slot].stop());
 
+        // The processed takes: the taps let go first, then their recorders stop.
+        std::vector<std::optional<TakeRecorder::Result>> wetResults (activeTakes.size());
+
+        for (const auto& take : activeTakes)
+            if (auto* tap = take.wet ? wetTapOf (*take.channel) : nullptr)
+                tap->recorder.store (nullptr, std::memory_order_release);
+
+        for (size_t slot = 0; slot < activeTakes.size(); ++slot)
+            if (activeTakes[slot].wet)
+                wetResults[slot] = wetRecorders[slot].stop();
+
         // Map the first captured sample to edit time with the offset seen while the take played.
         // If the take is stopped before the first check, use the live mapping; if playback never
         // ran, place it where it began.
@@ -808,6 +846,34 @@ namespace carthage::engine
 
             if (pieces.empty())
                 result.file.deleteFile();   // nothing of it was kept (punch outside the take)
+
+            // Its processed sound (5g): the same pieces, on a muted lane below, straight to master.
+            // It starts where its first block was taken against the dry take's, less what the
+            // plugins delayed it by.
+            if (const auto& wet = wetResults[slot]; wet.has_value() && wet->succeeded() && wet->framesWritten > 0 && ! pieces.empty())
+            {
+                const auto shift = (wet->firstBlockStreamTime - result.firstBlockStreamTime) - takes[slot].wetLatency;
+                const auto wetName = clipName + " processed";
+                auto wetLane = lane;
+
+                for (size_t i = 0; i < pieces.size(); ++i)
+                {
+                    const auto& piece = pieces[i];
+                    tracktion::ClipPosition position;
+                    position.time = { tracktion::TimePosition::fromSeconds (piece.time.from), tracktion::TimePosition::fromSeconds (piece.time.to) };
+                    position.offset = tracktion::TimeDuration::fromSeconds (std::max (0.0, piece.fileOffset - shift));
+                    wetLane = editing::freeLaneFor (edit, position.time, wetLane);
+
+                    if (auto* carrier = editing::carrierFor (edit, wetLane, nullptr))
+                        if (auto clip = tracktion::insertWaveClip (*carrier, pieces.size() > 1 ? wetName + " pass " + juce::String (static_cast<int> (i) + 1) : wetName,
+                                                                   wet->file, position, tracktion::DeleteExistingClips::no))
+                            clip->setMuted (true);   // beside the take, to hear or commit to
+                }
+            }
+            else if (wet.has_value())
+            {
+                wet->file.deleteFile();
+            }
         }
 
         const auto& first = results.front();
@@ -815,6 +881,15 @@ namespace carthage::engine
                               alignment, first.file.getFileNameWithoutExtension(), interrupted, placedByGuess,
                               static_cast<int> (takes.size()), clips };
         return first;
+    }
+
+    WetTap* Session::wetTapOf (tracktion::AudioTrack& channel)
+    {
+        for (auto* p : channel.pluginList)
+            if (auto* tap = dynamic_cast<WetTap*> (p))
+                return tap;
+
+        return nullptr;
     }
 
     void Session::play()

@@ -19,6 +19,7 @@ add_library(carthage_engine STATIC
     platform/SharedMemory.h
     SampleEdits.cpp SampleEdits.h
     FormantPlugin.cpp FormantPlugin.h
+    WetTap.cpp WetTap.h
     Project.cpp Project.h
     Autosave.cpp Autosave.h
     SampleAnalysis.cpp SampleAnalysis.h

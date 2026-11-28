@@ -52,6 +52,11 @@ namespace carthage::engine::plughost
         /** A VST3's own preset file (.vstpreset), read by the plugin wherever it runs (W64). */
         bool loadVST3Preset (const juce::MemoryBlock&);
 
+        /** How much of the time its audio allows the plugin spends processing it, 0 to 1 (5g),
+            while it runs in its host (measured there, over the last half second or so). In
+            Carthage, Tracktion measures it (Plugin::getCpuUsage). Message thread. */
+        double hostCpuLoad();
+
         /** Called as the proxy goes (its registry forgets it). */
         std::function<void()> onDestroyed;
 
@@ -133,6 +138,7 @@ namespace carthage::engine::plughost
         juce::Colour windowColour;
         bool windowOnTop = true;
         std::atomic<bool> stopped { false };
+        struct CpuSample { std::uint64_t nanos = 0, frames = 0; double at = 0.0, load = 0.0; const void* link = nullptr; } cpu;
 
         /** Listens to what the plugin in the host does by itself. */
         void hear (RemotePlugin&);

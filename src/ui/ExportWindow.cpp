@@ -106,28 +106,38 @@ namespace carthage::ui
                 showDestination();
             };
             rate.onChange = [this] { this->props().setValue (rateKey, rate.getSelectedId() == 1 ? 0 : rate.getSelectedId()); };
+            stems.setToggleState (props.getBoolValue (stemsKey, false), dontSendNotification);
+            stems.setTooltip ("Also one file per channel that plays into the mix, after its fader, plugins and sends but before the "
+                              "Pre-Master and master. What plays into a channel is in its file, so the stems add up to the mix "
+                              "before the master chain. They go in a folder beside the mix's file.");
+            stems.onClick = [this] { this->props().setValue (stemsKey, stems.getToggleState()); };
 
             change.setTooltip ("Choose the file's name and folder");
             change.onClick = [this] { chooseDestination(); };
             exportButton.setTooltip ("Render the mix to the file (" + String (app::commands::commandName) + "+R opens this window)");
             exportButton.onClick = [this] { begin(); };
-            cancel.onClick = [this] { if (job != nullptr) job->cancel(); };
+            cancel.onClick = [this]
+            {
+                if (job != nullptr) job->cancel();
+                if (stemsJob != nullptr) stemsJob->cancel();
+            };
             reveal.setTooltip ("Show the exported file in " + String (fileManager));
             reveal.onClick = [this] { if (lastExport.existsAsFile()) lastExport.revealToUser(); };
 
             for (auto* c : std::initializer_list<Component*> { &title, &whatLabel, &whatValue, &formatLabel, &format, &rateLabel, &rate,
-                                                               &whereLabel, &whereValue, &change, &exportButton, &status })
+                                                               &stems, &whereLabel, &whereValue, &change, &exportButton, &status })
                 addAndMakeVisible (c);
 
             addChildComponent (cancel);
             addChildComponent (reveal);
-            setSize (width, 300);
+            setSize (width, 336);
         }
 
         ~Panel() override
         {
             stopTimer();
             job.reset();   // cancels a render in progress
+            stemsJob.reset();
         }
 
         PropertiesFile& props()   { return session.getEngine().getPropertyStorage().getPropertiesFile(); }
@@ -169,7 +179,7 @@ namespace carthage::ui
             repaint();
         }
 
-        bool isExporting() const   { return job != nullptr; }
+        bool isExporting() const   { return job != nullptr || stemsJob != nullptr; }
 
         void paint (Graphics& g) override
         {
@@ -204,6 +214,9 @@ namespace carthage::ui
                 r.removeFromTop (theme::space1);
             }
 
+            stems.setBounds (r.removeFromTop (rowHeight).withTrimmedLeft (labelWidth));
+            r.removeFromTop (theme::space1);
+
             auto where = r.removeFromTop (rowHeight);
             whereLabel.setBounds (where.removeFromLeft (labelWidth));
             change.setBounds (where.removeFromRight (84));
@@ -226,6 +239,7 @@ namespace carthage::ui
         engine::Session& session;
         Label title, whatLabel, whatValue, formatLabel, rateLabel, whereLabel, whereValue, status;
         ComboBox format, rate;
+        Switch stems { "Stems too: one file per channel" };
         TextButton change { String::fromUTF8 ("Change\xe2\x80\xa6") }, exportButton { "Export" }, cancel { "Cancel" },
                    reveal { "Show in " + String (fileManager) };
         Rectangle<int> bar;
@@ -233,6 +247,8 @@ namespace carthage::ui
         File destination, lastExport;
         std::unique_ptr<FileChooser> chooser;
         std::unique_ptr<exporting::Job> job;
+        std::unique_ptr<exporting::StemsJob> stemsJob;
+        static constexpr const char* stemsKey = "exportStems";
         float progress = 0.0f;
 
         void showDestination()
@@ -293,10 +309,27 @@ namespace carthage::ui
             startTimerHz (30);
         }
 
-        void finished (const Result& r, const File& file, const exporting::Settings& chosen)
+        void finished (const Result& r, const File& file, const exporting::Settings& chosen, bool thenStems = true)
         {
-            stopTimer();
             job.reset();
+
+            // Then the stems, if asked for, into a folder beside the mix.
+            if (thenStems && r.wasOk() && stems.getToggleState() && range.has_value())
+            {
+                const auto folder = file.getParentDirectory().getChildFile (file.getFileNameWithoutExtension() + " stems");
+                const auto count = exporting::stemChannels (session.getEdit()).size();
+                status.setText ("Exporting " + String (count) + (count == 1 ? " stem" : " stems") + String::fromUTF8 ("\xe2\x80\xa6"), dontSendNotification);
+                progress = 0.0f;
+                stemsJob = exporting::startStems (session.getEdit(), *range, chosen, folder,
+                                                  [safe = SafePointer<Panel> (this), file, chosen, folder] (const Result& sr, int written)
+                {
+                    if (safe != nullptr)
+                        safe->stemsFinished (sr, written, file, chosen, folder);
+                });
+                return;
+            }
+
+            stopTimer();
             setBusy (false);
 
             if (r.wasOk())
@@ -323,21 +356,33 @@ namespace carthage::ui
             repaint();
         }
 
+        void stemsFinished (const Result& r, int written, const File& file, const exporting::Settings& chosen, const File& folder)
+        {
+            stemsJob.reset();
+            finished (Result::ok(), file, chosen, false);   // the mix's own report, then the stems'
+
+            status.setText (status.getText() + "\n"
+                                + (r.wasOk() ? String (written) + (written == 1 ? " stem" : " stems") + " in " + folder.getFileName() + "."
+                                             : r.getErrorMessage() == "Cancelled" ? String ("Stems cancelled after ") + String (written) + "."
+                                                                                  : "The stems did not finish: " + r.getErrorMessage()),
+                            dontSendNotification);
+        }
+
         void setBusy (bool busy)
         {
             exportButton.setVisible (! busy);
             cancel.setVisible (busy);
             reveal.setVisible (false);
 
-            for (auto* c : std::initializer_list<Component*> { &format, &rate, &change })
+            for (auto* c : std::initializer_list<Component*> { &format, &rate, &change, &stems })
                 c->setEnabled (! busy);
         }
 
         void timerCallback() override
         {
-            if (job != nullptr)
+            if (job != nullptr || stemsJob != nullptr)
             {
-                progress = job->getProgress();
+                progress = job != nullptr ? job->getProgress() : stemsJob->getProgress();
                 repaint (bar.expanded (2));
             }
         }

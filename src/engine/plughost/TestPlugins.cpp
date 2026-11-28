@@ -3,6 +3,7 @@
 #include "Protocol.h"
 
 #include <atomic>
+#include <chrono>
 #include <cstring>
 
 namespace carthage::engine::plughost
@@ -98,6 +99,27 @@ namespace carthage::engine::plughost
             juce::MemoryBlock extra;
         };
 
+        /** "Busy": Half that spends 30 % of each block's time working (5g's CPU measure). */
+        class Busy final : public Half
+        {
+        public:
+            const juce::String getName() const override   { return "Busy"; }
+            void prepareToPlay (double sampleRate, int) override   { rate = sampleRate; }
+
+            void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) override
+            {
+                const auto until = std::chrono::steady_clock::now()
+                                 + std::chrono::duration<double> (0.3 * buffer.getNumSamples() / rate);
+
+                while (std::chrono::steady_clock::now() < until) {}
+
+                Half::processBlock (buffer, midi);
+            }
+
+        private:
+            double rate = 48000.0;
+        };
+
         /** "Crasher": Half that takes its process down at a note-on of note 99 (5f-4's tests). */
         class Crasher final : public Half
         {
@@ -120,6 +142,9 @@ namespace carthage::engine::plughost
         if (d.pluginFormatName == testFormat && d.name == "Half")
             return std::make_unique<Half>();
 
+        if (d.pluginFormatName == testFormat && d.name == "Busy")
+            return std::make_unique<Busy>();
+
         if (d.pluginFormatName == testFormat && d.name == "Crasher")
             return std::make_unique<Crasher>();
 
@@ -132,7 +157,7 @@ namespace carthage::engine::plughost
 
     void TestPluginFormat::findAllTypesForFile (juce::OwnedArray<juce::PluginDescription>& found, const juce::String& id)
     {
-        if (id == "Half" || id == "Crasher" || id == "CrashOnLoad")
+        if (id == "Half" || id == "Busy" || id == "Crasher" || id == "CrashOnLoad")
             found.add (new juce::PluginDescription (testPlugin (id)));
     }
 

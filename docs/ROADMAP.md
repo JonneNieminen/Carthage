@@ -711,7 +711,7 @@ Deliver:
       FLAC, with the quality settings from feature 8; it renders the mix through the mixer and master
       (built 2026-11-20, W55: `engine/Export`, `ui/ExportWindow`, settings under Recording; FLAC
       16/24-bit; files go to the project's `Exports/` unless chosen; owner's check in the app pending)
-- [ ] **Owner's ideas (F20):** CPU use per plugin; running chosen plugins in their own process; a tuner on the main view; recording the processed sound beside the dry one; take comping; freeze; stems export; MIDI learn
+- [ ] **Owner's ideas (F20):** (built 2026-11-29, W72: CPU use per plugin, stems export, the processed sound recorded beside the dry) CPU use per plugin; running chosen plugins in their own process; a tuner on the main view; recording the processed sound beside the dry one; take comping; freeze; stems export; MIDI learn
 
 Exit checks:
 - [ ] An exported file (Cmd+R) nulls against the same range played back in the app; the loop region

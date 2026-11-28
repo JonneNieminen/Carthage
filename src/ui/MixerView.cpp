@@ -749,14 +749,35 @@ namespace carthage::ui
                 return plugins[i]->getName() + " is paused while you play through an armed channel (low-latency monitoring, in Settings > Recording): "
                        "its " + String (ms, 1) + " ms delay would hold back what you hear. It plays again when you stop hearing the input, and exports always use it.";
 
-            if (ms <= 0.0)
-                return {};
+            auto cpu = cpuText (*plugins[i]);
 
-            return plugins[i]->getName() + " delays its sound by " + String (ms, 1) + " ms (it looks ahead). Carthage delays everything else "
+            if (ms <= 0.0)
+                return cpu;
+
+            return cpu + "\n" + plugins[i]->getName() + " delays its sound by " + String (ms, 1) + " ms (it looks ahead). Carthage delays everything else "
                    "by the same, so the mix stays in time. It has no plugin volume knob, as Carthage would mix the sound before it in early: use its own mix control.";
         }
 
         void setChannel (tracktion::AudioTrack* channel)   { track = channel; refresh(); }
+
+        /** Each plugin's CPU use, read about twice a second (5g): repainted when a shown figure
+            changes. From the mixer's timer. */
+        void tick()
+        {
+            if (++ticks % 15 != 0)
+                return;
+
+            std::vector<int> now;
+
+            for (auto* p : plugins)
+                now.push_back (shownPercent (*p));
+
+            if (now != shown)
+            {
+                shown = std::move (now);
+                repaint();
+            }
+        }
 
         void refresh()
         {
@@ -782,6 +803,8 @@ namespace carthage::ui
             plugins.clear();
             for (auto* p : inserts)
                 plugins.add (p);
+
+            shown.assign (static_cast<size_t> (plugins.size()), 0);
 
             resized();
             repaint();
@@ -822,6 +845,15 @@ namespace carthage::ui
                     g.drawText (String (ms, ms < 10.0 ? 1 : 0) + " ms", rowBounds (i).removeFromRight (rowHeight + 14).reduced (2, 0),
                                 Justification::centredRight, false);
                     name = name.withTrimmedRight (16);
+                }
+
+                // Its CPU use, once it is worth a glance; the tooltip gives every figure (5g).
+                if (const auto percent = i < static_cast<int> (shown.size()) ? shown[static_cast<size_t> (i)] : 0; percent > 0)
+                {
+                    g.setColour (percent >= 50 ? theme::warn : theme::muted);
+                    g.setFont (theme::timeFont (theme::textXs));
+                    g.drawText (String (percent) + " %", name.removeFromRight (40), Justification::centredRight, false);
+                    name.removeFromRight (theme::space1);
                 }
 
                 const auto paused = view.session.isPausedForLowLatency (*p);
@@ -971,6 +1003,26 @@ namespace carthage::ui
         OwnedArray<ValueSlider> mixes;
         int dragging = -1, dropSlot = -1;
         static constexpr int rowHeight = 28, rowGap = 4;
+        std::vector<int> shown;   // each plugin's CPU use as drawn, in % (0: under 5 %, not drawn)
+        int ticks = 0;
+
+        static double loadOf (tracktion::Plugin& p)   { return editing::cpuOf (p); }
+
+        static int shownPercent (tracktion::Plugin& p)
+        {
+            const auto percent = roundToInt (loadOf (p) * 100.0);
+            return percent >= 5 ? percent : 0;
+        }
+
+        /** Its CPU use in words, where it runs said too. */
+        String cpuText (tracktion::Plugin& p) const
+        {
+            auto* ext = dynamic_cast<tracktion::ExternalPlugin*> (&p);
+            auto* proxy = ext != nullptr ? dynamic_cast<engine::plughost::PluginProxy*> (ext->getAudioPluginInstance()) : nullptr;
+            const auto where = proxy != nullptr && proxy->isInHost() ? " (in its own process)" : " (inside Carthage)";
+            return p.getName() + " uses " + String (loadOf (p) * 100.0, 1) + " % of the time each block of audio allows" + where
+                   + ". It shows on the Line from 5 %.";
+        }
 
         Rectangle<int> rowBounds (int i) const   { return { 0, i * (rowHeight + rowGap), getWidth(), rowHeight }; }
         Rectangle<int> dotBounds (int i) const   { return rowBounds (i).removeFromLeft (rowHeight).withSizeKeepingCentre (10, 10); }
@@ -1844,6 +1896,19 @@ namespace carthage::ui
             select (held);
             repaint();
         });
+
+        // 5g: each take also records what comes out of its plugins, onto a muted lane below.
+        m.addItem (editing::isMonitoring (channel) || ! current.isSet() ? String ("Record processed too")
+                                                                       : String ("Record processed too (hear the input for it)"),
+                   ! session.isRecording(), editing::recordsProcessed (channel), [this, held]
+        {
+            auto& edit = session.getEdit();
+            editing::begin (edit, (editing::recordsProcessed (*held) ? "Stop recording processed on " : "Record processed on ") + held->getName());
+            editing::setRecordsProcessed (*held, ! editing::recordsProcessed (*held));
+            session.placeAllPlugins();
+            editing::syncMix (edit, &session.getTrack());
+            repaint();
+        });
     }
 
     tracktion::Plugin* MixerView::draggedInsert (const var& description) const
@@ -2422,6 +2487,8 @@ namespace carthage::ui
 
         for (auto* s : strips)
             s->tick();
+
+        line->tick();
     }
 
     void MixerView::paint (Graphics& g)

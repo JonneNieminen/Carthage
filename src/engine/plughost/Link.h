@@ -3,6 +3,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <vector>
 
@@ -21,7 +22,7 @@ namespace carthage::engine::plughost
         Only `inWrite` (the app) and `inRead` (the host) move; everything else is set once by the
         app before the host attaches. */
     inline constexpr std::uint32_t linkMagic = 0x4354484cU;   // "CTHL"
-    inline constexpr std::uint32_t linkVersion = 3;
+    inline constexpr std::uint32_t linkVersion = 4;
     inline constexpr int maxLinkParameters = 16384;
     inline constexpr int maxLinkChannels = 32;
     inline constexpr int midiCapacity = 2048;
@@ -58,6 +59,7 @@ namespace carthage::engine::plughost
         std::atomic<std::uint64_t> parameterChanges;    // bumped after any parameter is set
         std::atomic<std::uint32_t> busy;                // 1 while the host is inside the plugin's processing:
                                                         // if the host dies, this plugin was running (5f-4)
+        std::atomic<std::uint64_t> busyNanos;           // time spent in the plugin's processing, all told (5g)
     };
 
     static_assert (std::atomic<float>::is_always_lock_free, "parameters are shared between processes");
@@ -147,7 +149,10 @@ namespace carthage::engine::plughost
                 readInput (side.audio, read, n);
                 readMidi (side.midi, read, n);
                 h.busy.store (1, std::memory_order_relaxed);
+                const auto started = std::chrono::steady_clock::now();
                 render (side.audio, side.midi);
+                h.busyNanos.fetch_add (static_cast<std::uint64_t> (std::chrono::duration_cast<std::chrono::nanoseconds> (std::chrono::steady_clock::now() - started).count()),
+                                       std::memory_order_relaxed);
                 h.busy.store (0, std::memory_order_relaxed);
                 writeOutput (side.audio, read + static_cast<std::uint64_t> (h.latency), n);
                 read += static_cast<std::uint64_t> (n);

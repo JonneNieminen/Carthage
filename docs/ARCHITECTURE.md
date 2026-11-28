@@ -44,6 +44,7 @@ src/
     PluginScan       carthage-scan protocol, the known-plugin list, the blocklist (with why: incompatible,
                      crashed, hung, unusable), PluginScanner (background scan, several processes)
     PluginLibrary    the plugin browser's data: fuzzy search, filters, favourites, last used
+    WetTap           the processed take's tap (5g): before an armed channel's fader, into a second TakeRecorder
     plughost/        plugins in their own processes (5f, W65): Link (the shared-memory rings, one
                      block of latency), Protocol (the requests over JUCE's child-process pipe),
                      HostProcess and RemotePlugin (the app's side), PluginProxy (the plugin

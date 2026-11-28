@@ -569,6 +569,40 @@ namespace carthage::engine::plughost
         return true;
     }
 
+    double PluginProxy::hostCpuLoad()
+    {
+        if (! inHost.load() || remote == nullptr || ! remote->isAlive() || rate <= 0.0)
+            return 0.0;
+
+        const auto now = juce::Time::getMillisecondCounterHiRes();
+        const auto nanos = remote->busyNanos();
+        const auto frames = remote->framesDone();
+
+        // A new link (a move, a restart, a new block size) starts its counts again.
+        if (cpu.link != remote->linkID())
+        {
+            cpu = { nanos, frames, now, 0.0, remote->linkID() };
+            return 0.0;
+        }
+
+        if (now - cpu.at >= 400.0 && frames > cpu.frames)
+        {
+            const auto busySeconds = static_cast<double> (nanos - cpu.nanos) * 1.0e-9;
+            const auto audioSeconds = static_cast<double> (frames - cpu.frames) / rate;
+            cpu.load = juce::jlimit (0.0, 1.0, busySeconds / audioSeconds);
+            cpu.nanos = nanos;
+            cpu.frames = frames;
+            cpu.at = now;
+        }
+        else if (now - cpu.at >= 2000.0)
+        {
+            cpu.load = 0.0;   // nothing processed for a while: not playing
+            cpu.at = now;
+        }
+
+        return cpu.load;
+    }
+
     juce::AudioPluginExtensions::VST3Client* PluginProxy::getVST3Client()
     {
         return ! inHost.load() && local != nullptr ? local->getVST3Client() : nullptr;

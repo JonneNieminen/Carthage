@@ -158,6 +158,12 @@ namespace carthage::engine::plughost
         bool loadVST3Preset (const juce::MemoryBlock&, int timeoutMs = 10000);
         bool setState (const juce::MemoryBlock&, int timeoutMs = 10000);
 
+        /** Time the host has spent in this plugin's processing, and the frames it processed, since
+            the link was made (5g). */
+        std::uint64_t busyNanos() const noexcept   { return link.state().busyNanos.load (std::memory_order_relaxed); }
+        std::uint64_t framesDone() const noexcept  { return link.state().inRead.load (std::memory_order_relaxed); }
+        const void* linkID() const noexcept        { return &link.state(); }
+
         /** Whether the host was inside this plugin's processing (when it died). */
         bool wasProcessing() const noexcept   { return link.state().busy.load() != 0; }
 

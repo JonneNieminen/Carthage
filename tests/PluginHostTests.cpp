@@ -383,6 +383,31 @@ public:
             }
         }
 
+        beginTest ("The host measures how much of each block's time a plugin takes (5g)");
+        {
+            HostProcess host (executable);
+            expect (host.start().wasOk());
+            juce::String error;
+            auto plugin = host.load (testPlugin ("Busy"), 48000.0, 256, error);
+            expect (plugin != nullptr, error);
+
+            if (plugin != nullptr)
+            {
+                juce::AudioBuffer<float> buffer (2, 256);
+                const juce::MidiBuffer none;
+
+                for (int b = 0; b < 100; ++b)
+                {
+                    buffer.clear();
+                    plugin->processWaiting (buffer, none, 5000);
+                }
+
+                const auto load = static_cast<double> (plugin->busyNanos()) * 1.0e-9 / (static_cast<double> (plugin->framesDone()) / 48000.0);
+                logMessage ("Busy measured at " + juce::String (load * 100.0, 1) + " % (it works for 30 %)");
+                expect (load > 0.25 && load < 0.5, "about 30 %: " + juce::String (load * 100.0, 1) + " %");
+            }
+        }
+
         beginTest ("A plugin the host can not load says why");
         {
             HostProcess host (executable);

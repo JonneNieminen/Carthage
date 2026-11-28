@@ -142,6 +142,12 @@ namespace carthage::editing
         returns the last such stage, and a channel may end in a "main output off" gate). */
     tracktion::VolumeAndPanPlugin* faderOf (tracktion::AudioTrack&);
 
+    /** For a render (stems, 5g): the channel's main output goes silent while its sends play on;
+        true if it did (it played before). Put back with restoreOutputAfterRender. Neither is an
+        undo step. */
+    bool silenceOutputForRender (tracktion::AudioTrack&);
+    void restoreOutputAfterRender (tracktion::AudioTrack&);
+
     /** Whether the main output plays at all (FL: a channel can go only to its sends). */
     bool playsToOutput (const tracktion::AudioTrack&);
     void setPlaysToOutput (tracktion::AudioTrack&, bool);
@@ -208,6 +214,13 @@ namespace carthage::editing
         caller's undo step. */
     bool isArmed (const tracktion::AudioTrack&);
     void setArmed (tracktion::AudioTrack&, bool);
+
+    /** Records its processed sound too (5g, W72): each take of the channel also records what
+        comes out of its plugins, before its fader, onto a muted lane below the take, playing
+        straight to master. Needs the input heard (it is what the plugins hear). Off by default;
+        kept with the channel, inside the caller's undo step. */
+    bool recordsProcessed (const tracktion::AudioTrack&);
+    void setRecordsProcessed (tracktion::AudioTrack&, bool);
     juce::Array<tracktion::AudioTrack*> armedChannels (const tracktion::Edit&);
 
     /** The channel the settings' input and hearing figures follow (the record channel before 5d). */
@@ -308,6 +321,11 @@ namespace carthage::editing
         monitoring an input, with everything they play into (sends too). Their plugins stay in
         Carthage's own process, so what is heard live never waits on another process (F8). */
     std::set<const tracktion::AudioTrack*> livePath (tracktion::Edit&, const tracktion::AudioTrack* inputChannel);
+
+    /** How much of the time its audio allows a plugin spends processing it, 0 to 1 (5g): measured
+        in its own process when it runs there, by Tracktion when it runs in Carthage. Cheap: reads
+        what was measured. Message thread. */
+    double cpuOf (tracktion::Plugin&);
 
     /** Channels created by default (brief, feature 3). */
     constexpr int defaultChannels = 50;

@@ -57,6 +57,8 @@ namespace carthage::exporting
         bench. The app uses start(). */
     juce::Result render (tracktion::Edit&, const Range&, const Settings&, const juce::File& destination);
 
+    class StemsJob;
+
     /** A running export: its progress (0 to 1) can be read from any thread, cancel() stops it
         (the file is then removed), and destroying it cancels it too. */
     class Job
@@ -79,4 +81,56 @@ namespace carthage::exporting
         render takes the edit's graph while it runs. */
     std::unique_ptr<Job> start (tracktion::Edit&, const Range&, const Settings&, const juce::File& destination,
                                 std::function<void (juce::Result)> finished);
+
+    //==============================================================================================
+    /** Stems (5g, W72): one file per channel that plays into the Pre-Master or master, after its
+        fader, plugins and sends but before the Pre-Master's and master's processing. What plays
+        into a channel (lanes, other channels, sends) is part of its stem, so the stems add up to
+        the mix before the master chain. Each stem is a render of its own: the channel's output goes
+        straight out for it, everything else stays silent but keeps feeding it, and delay
+        compensation keeps every stem in time with the others. */
+
+    /** The channels that get a stem: those playing into the Pre-Master or master that sound. */
+    std::vector<tracktion::AudioTrack*> stemChannels (tracktion::Edit&);
+
+    /** "03 Guitar.wav" in `folder`: the channel's number and name. */
+    juce::File stemFileFor (const juce::File& folder, tracktion::Edit&, const tracktion::AudioTrack& channel, const Settings&);
+
+    /** One stem, on the calling thread (tests and the bench). Message thread: the routing changes
+        for the render and is put back after it. */
+    juce::Result renderStem (tracktion::Edit&, tracktion::AudioTrack& channel, const Range&, const Settings&, const juce::File& destination);
+
+    /** Every stem into `folder`, one after another, each rendered on a thread of its own; the
+        routing changes on the message thread for each and is put back. `finished` gets the
+        outcome and how many stems were written. Destroying the job cancels it. */
+    class StemsJob
+    {
+    public:
+        ~StemsJob();
+        float getProgress() const;
+        void cancel();
+        int done() const noexcept   { return written; }
+
+    private:
+        friend std::unique_ptr<StemsJob> startStems (tracktion::Edit&, const Range&, const Settings&, const juce::File&,
+                                                     std::function<void (juce::Result, int)>);
+        StemsJob() = default;
+        void next();
+
+        tracktion::Edit* edit = nullptr;
+        Range range;
+        Settings settings;
+        juce::File folder;
+        std::function<void (juce::Result, int)> onFinished;
+        std::vector<tracktion::EditItemID> channels;
+        size_t index = 0;
+        int written = 0;
+        bool cancelled = false;
+        std::shared_ptr<tracktion::EditRenderer::Handle> handle;
+        std::unique_ptr<struct StemRouting> routing;
+        std::shared_ptr<bool> alive = std::make_shared<bool> (true);
+    };
+
+    std::unique_ptr<StemsJob> startStems (tracktion::Edit&, const Range&, const Settings&, const juce::File& folder,
+                                          std::function<void (juce::Result, int)> finished);
 }
