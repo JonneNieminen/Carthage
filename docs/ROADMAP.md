@@ -705,7 +705,7 @@ Deliver:
       export nulling exactly; 5f-3 built 2026-11-28, W68: their windows from their own process;
       5f-4 built 2026-11-28, W69: crashes restart, crash history, grouping, the Settings switch;
       on by default; 5f-5 built 2026-11-28, W70: MMCSS on Windows, windows coming forward on both;
-      the hosts outside the macOS audio workgroup is open, O8)
+      the hosts joining the macOS audio workgroup moves to phase 8, W71)
 - [x] **Export (owner, 2026-11-19; moved here from phase 7):** Cmd+R opens Export: the loop region if
       there is one, or the whole project from its first sound to its last; WAV 16/24/32-float and
       FLAC, with the quality settings from feature 8; it renders the mix through the mixer and master
@@ -795,6 +795,9 @@ Deliver:
       changes to what does
 - [ ] The audio thread and Tracktion's render threads: no allocation, locks or waiting
       (RTSan baseline unchanged), work spread over cores, plugins with latency or heavy CPU named
+- [ ] **Owner (W71):** the plugin hosts' render threads join the device's audio workgroup on macOS
+      (its Mach port handed to each carthage-plughost, rejoined on a device change), measured
+      with and without under load
 - [ ] The message thread never holds up audio: painting, meters and the cables under the mixer
       measured at display rate with a busy project open
 - [ ] Bench cases for a busy session (many channels, plugins, clips) and an idle mixer, with

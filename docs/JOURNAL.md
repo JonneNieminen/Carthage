@@ -502,5 +502,5 @@ done, what is in hand, what is next. Keep it short; the details live in the comm
 - 5f-5: MMCSS "Pro Audio" for the hosts' render threads on Windows; every host reply carries its
   process id, and Carthage lets the host's window come forward (macOS 14 yield, Windows
   AllowSetForegroundWindow).
-- Open for the owner, O8: the hosts' threads are outside the macOS audio workgroup (F8).
-- Next: the owner's answer on O8, then 5g.
+- O8 answered (W71): accepted for now, the workgroup for the hosts is built in phase 8.
+- Next: 5g (CPU per plugin, stems export, the processed sound recorded beside the dry).
