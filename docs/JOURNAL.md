@@ -514,3 +514,12 @@ done, what is in hand, what is next. Keep it short; the details live in the comm
   seen by it. All in W72.
 - Phase 5 is built: its exit checks and the owner's consolidated test are what is left
   (instrument and live-input re-routing, a realistic session without dropouts).
+
+### 2026-12-01 (phase 5 test list)
+
+- The owner's consolidated test of phase 5: `design/phase5-test.html`, published at
+  https://claude.ai/artifact/5EMdy952uw6K3NKEb6xRj2 (private to the owner). 48 checks in nine
+  groups, each marked Works, Problem or Skipped with a note, kept in the page's database
+  (collection `results`, one document per check id). Read them with ArtifactData `list` on
+  `results`, fix the problems, then tick the roadmap's phase 5 items and exit checks.
+

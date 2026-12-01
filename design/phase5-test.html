@@ -1,0 +1,251 @@
+<title>Phase 5 test list</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one column of grouped checks under a sticky progress bar, Carthage's own graphite look (dark only, as the app). */
+:root {
+  --well: #14181c; --bg: #1c2127; --bg2: #232a31; --card: #2b333b;
+  --line: rgba(255,255,255,.08); --line-strong: rgba(255,255,255,.16);
+  --text: #eef2f5; --muted: #9aa5b0; --faint: #5d6873;
+  --accent: #8fd0f5; --ok: #8fd6a4; --warn: #e8c46a; --clip: #f0736a;
+  --font-ui: "Barlow", system-ui, sans-serif; --font-time: "IBM Plex Mono", ui-monospace, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--text); font: 15px/1.5 var(--font-ui); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg2); }
+.wrap { max-width: 860px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 64px; }
+header.intro { padding-block: 36px 20px; display: grid; gap: 10px; }
+h1 { font-size: 28px; font-weight: 600; margin: 0; text-wrap: balance; letter-spacing: .005em; }
+.lede { color: var(--muted); margin: 0; max-width: 66ch; }
+.lede strong { color: var(--text); font-weight: 500; }
+
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg2); border-bottom: 1px solid var(--line); }
+.bar-in { max-width: 860px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.meter { flex: 1 1 220px; height: 6px; border-radius: 3px; background: var(--well); display: flex; overflow: hidden; min-width: 0; }
+.meter i { display: block; height: 100%; }
+.meter .m-ok { background: var(--ok); } .meter .m-bad { background: var(--clip); } .meter .m-skip { background: var(--faint); }
+.counts { font: 500 13px var(--font-time); color: var(--muted); display: flex; gap: 14px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.counts .c-ok { color: var(--ok); } .counts .c-bad { color: var(--clip); }
+.filter { display: inline-flex; background: var(--well); border-radius: 6px; padding: 2px; }
+.filter button { font: 500 13px var(--font-ui); color: var(--muted); background: none; border: 0; border-radius: 5px; padding: 4px 10px; cursor: pointer; }
+.filter button[aria-pressed="true"] { background: var(--card); color: var(--text); }
+.save-state { font: 12px var(--font-time); color: var(--faint); }
+
+section.group { margin-top: 30px; }
+section.group > h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 0 4px; letter-spacing: .04em; }
+section.group > p.why { margin: 0 0 12px; color: var(--faint); font-size: 13px; }
+.checks { display: grid; gap: 8px; }
+.check { background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px 12px 16px; display: grid; gap: 6px; position: relative; }
+.check::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 2px 2px 0; background: transparent; }
+.check[data-status="works"]::before { background: var(--ok); }
+.check[data-status="problem"]::before { background: var(--clip); }
+.check[data-status="skip"]::before { background: var(--faint); }
+.check h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.check .tag { font: 11px var(--font-time); color: var(--faint); margin-left: 6px; font-weight: 400; }
+.check .do { margin: 0; color: var(--text); }
+.check .expect { margin: 0; color: var(--muted); font-size: 14px; }
+.check .expect b { color: var(--muted); font-weight: 600; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; margin-top: 4px; }
+.choices { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.choices button { font: 500 13px var(--font-ui); border: 1px solid var(--line-strong); background: var(--card); color: var(--muted); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+.choices button:hover { color: var(--text); }
+.choices button[aria-pressed="true"][data-v="works"] { background: rgba(143,214,164,.16); border-color: var(--ok); color: var(--ok); }
+.choices button[aria-pressed="true"][data-v="problem"] { background: rgba(240,115,106,.14); border-color: var(--clip); color: var(--clip); }
+.choices button[aria-pressed="true"][data-v="skip"] { background: var(--well); border-color: var(--faint); color: var(--text); }
+textarea { flex: 1 1 260px; min-width: 0; min-height: 34px; resize: vertical; font: 14px/1.4 var(--font-ui); color: var(--text); background: var(--well); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; }
+textarea::placeholder { color: var(--faint); }
+button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.check[hidden] { display: none; }
+.notice { margin-top: 18px; padding: 10px 14px; border-radius: 8px; background: var(--well); color: var(--muted); font-size: 14px; }
+kbd { font: 12px var(--font-time); color: var(--text); background: var(--card); border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 5px; }
+@media (prefers-reduced-motion: no-preference) { .meter i { transition: width .25s ease; } }
+</style>
+
+<header class="intro wrap">
+  <h1>Phase 5 test list</h1>
+  <p class="lede">Everything built in phase 5 that has not been tried in the app yet, in the order it is easiest to go through. Mark each one <strong>Works</strong>, <strong>Problem</strong> or <strong>Skipped</strong>, and write what you saw in the note: Claude reads your marks and notes back and fixes what failed. Use the newest build from main (<kbd>git pull</kbd>, then build the release preset) with the iD44 plugged in.</p>
+</header>
+
+<div class="bar">
+  <div class="bar-in">
+    <div class="meter" aria-hidden="true"><i class="m-ok"></i><i class="m-bad"></i><i class="m-skip"></i></div>
+    <div class="counts" id="counts"></div>
+    <div class="filter" role="group" aria-label="Show">
+      <button type="button" id="show-all" aria-pressed="true">All</button>
+      <button type="button" id="show-left" aria-pressed="false">Left to do</button>
+      <button type="button" id="show-problems" aria-pressed="false">Problems</button>
+    </div>
+    <span class="save-state" id="save-state">Connecting</span>
+  </div>
+</div>
+
+<main class="wrap" id="list"></main>
+
+<script>
+// The checks are this page's content; the marks and notes live in the db (collection "results",
+// one document per check id), so Claude can read them back.
+const groups = [
+  { title: "Mixer", why: "Channels, faders and moving around (5a). The lag fix is the first thing to feel.", checks: [
+    ["mix-select", "Moving between channels", "Open the mixer during playback and click through channels, then use Left and Right.", "Each change is instant; nothing stutters while it plays.", "W62"],
+    ["mix-channels", "Add, rename, colour, reorder", "Add a channel, rename it, give it a colour, move it with its strip menu, remove it.", "Each works and each is one undo step."],
+    ["mix-strip", "Fader, pan, mute, solo, meters", "Play something; move a fader and pan, mute and solo two channels.", "You hear each change; the meters move with the sound."],
+    ["mix-undo", "Undo puts a fader back", "Move a fader, then Undo and Redo.", "The level you hear goes back and forth with it.", "W63"],
+    ["mix-zoom", "Zoom by the scroll bar's ends", "Drag either end of the mixer's horizontal scroll bar thumb.", "The strips get narrower or wider, like the main grid.", "W61"],
+  ]},
+  { title: "Routing", why: "Where sound goes (5a, 5c).", checks: [
+    ["rt-output", "A channel into another", "Set channel 2's output to channel 5, play.", "Channel 2 is heard through channel 5's fader and plugins."],
+    ["rt-sends", "Sends to several channels", "Add sends from one channel to two others; switch its main output off.", "Only the sends are heard."],
+    ["rt-feedback", "A loop is refused", "Try to route channel 5 back into channel 2.", "Carthage refuses and says why."],
+    ["rt-section", "The Routing section", "Look under the strips while selecting channels; hover it.", "It tells the selected channel's story; the tooltip says it in words."],
+    ["rt-styles", "Routing styles in Settings", "Settings > Mixer > Routing: pick each of the five pictures.", "The section under the strips changes to match the picture."],
+    ["rt-reset", "Reset routing", "On a routed channel, press Reset beside “Plays into”, then try the right-click Reset routing on another.", "It plays into master again with its sends gone; one undo step."],
+    ["rt-sidechain", "Sidechain", "On a compressor with a sidechain input, right-click > Sidechain from > another channel.", "The compressor reacts to that channel."],
+  ]},
+  { title: "Insert Lines", why: "Plugins on a channel (5b).", checks: [
+    ["ln-add", "Add a plugin", "Double-click an empty slot and choose a plugin; also drag one from the browser.", "It appears on the Line and is heard."],
+    ["ln-order", "Reorder, bypass, plugin volume", "Drag a plugin above another; click its dot to bypass; turn its knob.", "Order, bypass and the wet/dry amount are heard."],
+    ["ln-solo", "Only this plugin", "Cmd-click a plugin's dot, then again.", "Only it plays on the Line, then all again."],
+    ["ln-move", "Drag between channels", "Drag a plugin from one channel's Line to another's.", "It moves with its settings."],
+    ["ln-latency", "A plugin that delays its sound", "Add a lookahead limiter or similar.", "Its slot shows the delay in ms instead of a volume knob; the mix stays in time."],
+  ]},
+  { title: "Inputs and recording", why: "With the iD44 (5d). The new build may ask for microphone access first: answer it yourself.", checks: [
+    ["rec-guitar", "Guitar in here", "Right-click a channel > Guitar in here.", "Input 1, heard and armed: you hear your guitar through its plugins."],
+    ["rec-take", "A take", "Press R to arm, play, record a few bars, stop.", "The take lands on a lane, in time with what played."],
+    ["rec-two", "Two channels at once", "Arm two channels with different inputs, record.", "Each gets its own take."],
+    ["rec-loop", "Loop takes, punch, count-in", "Set a loop region and record over several passes; then punch; then count-in 1 bar.", "One clip per pass, the newest playing; punch records only inside; the count-in clicks first."],
+    ["rec-lowlat", "Low-latency monitoring", "Settings > Recording > Low-latency monitoring on, with a delaying plugin on another channel.", "That plugin shows (paused) while you hear the input; it plays again when you stop."],
+  ]},
+  { title: "Chains and presets", why: "Saving and reusing settings (5e).", checks: [
+    ["pr-chain", "Mixer chains", "Save a channel's Line as a chain, load it onto another channel.", "The same plugins with the same settings."],
+    ["pr-copy", "Copy a channel", "Copy to: next, next empty, and a channel you pick.", "Level, pan, mute, solo, plugins and routing go across; name, colour, input and arm stay."],
+    ["pr-own", "A plugin's preset", "Right-click a plugin > Presets: save one, change the plugin, load it back, then Undo.", "The setting comes back, and Undo takes it away again."],
+    ["pr-vst", ".vstpreset and .aupreset", "Open a .vstpreset on a VST3 and an .aupreset on an Audio Unit.", "Each plugin takes its preset."],
+    ["pr-browser", "Add with a preset", "In the plugin browser, right-click a plugin > Add with a preset.", "It is added with that preset."],
+    ["pr-maker", "Maker filter", "In the plugin browser, click makers in the manufacturer list several times.", "One click always filters to that maker.", "fixed, untried"],
+  ]},
+  { title: "Plugins in their own processes", why: "On by default now (5f). Plugins on channels whose input you hear run inside Carthage; the rest run beside it.", checks: [
+    ["pp-window", "A plugin's window", "Open a plugin on a channel that is not armed.", "It opens in front of Carthage, at its own size, looking as before."],
+    ["pp-keys", "Keys from a plugin window", "With its window in front, press Space, Cmd+S, Cmd+Z, then Cmd+W.", "Play/stop, save and undo work; Cmd+W closes the window."],
+    ["pp-front", "Other apps", "Switch to another app, then back to Carthage.", "Plugin windows hide while you are elsewhere and come back with Carthage."],
+    ["pp-ontop", "Keep plugin windows on top", "Turn the Plugin menu's keep-on-top off and on with a plugin window open.", "The window follows it."],
+    ["pp-live", "Arming moves a plugin in", "Open a plugin's window, then arm its channel and hear the input.", "No delay on what you hear; the window closes and opens again (now inside Carthage)."],
+    ["pp-crash", "A crash", "Activity Monitor > search carthage-plughost > Force Quit one while playing.", "Its channels go quiet a moment and come back; a card names the plugin and says what happened."],
+    ["pp-settings", "The settings", "Settings > Browser > Plugin processes: switch it off and on; turn automatic grouping off.", "Off reloads the plugins inside Carthage; on again moves them out; settings survive."],
+    ["pp-runsin", "Runs in", "With automatic grouping off, right-click a plugin > Runs in > each choice.", "The first line says where it runs now; each choice moves it there."],
+  ]},
+  { title: "CPU, stems and the processed take", why: "The last part of phase 5 (5g).", checks: [
+    ["cpu-line", "CPU use on the Line", "Play with a heavy plugin (Kontakt, Neural Amp Modeler) on a channel; hover it.", "It shows a percentage from 5 %; the tooltip gives the figure and where it runs."],
+    ["ex-mix", "Export the mix", "Cmd+R with and without a loop region; try WAV and FLAC.", "The files play as the project does."],
+    ["ex-stems", "Stems", "Cmd+R, switch on Stems too, export.", "A folder beside the mix with one file per channel; put back together they sound like the mix without master's processing."],
+    ["wet-take", "Record processed too", "Right-click an armed, heard channel > Record processed too; record a take.", "A second clip on a muted lane below, the processed sound; unmuted, it is in time with the dry take."],
+  ]},
+  { title: "Phase 5 exit checks", why: "What the roadmap asks before phase 5 is done.", checks: [
+    ["exit-reroute", "Re-routing while playing", "While playing: route a clip, an instrument and the live input to another channel, then back.", "No gap, no stuck sound, no wrong channel."],
+    ["exit-session", "A realistic session", "A project with real plugins on many channels, played for several minutes.", "No dropouts (Settings > Audio shows the count); the load stays reasonable."],
+    ["exit-stuck", "The stuck lane after switching windows", "If it happens again: what you switched to, whether it was playing, a clip or an input.", "Write what you saw in the note: Claude needs it to find the cause."],
+  ]},
+];
+
+const results = new Map();   // id -> {status, note}
+let db = null, filter = "all";
+const all = groups.flatMap (g => g.checks.map (c => c[0]));
+
+function el (tag, cls, text) { const e = document.createElement (tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+function render() {
+  const list = document.getElementById ("list");
+  list.replaceChildren();
+  for (const g of groups) {
+    const s = el ("section", "group");
+    s.append (el ("h2", null, g.title), el ("p", "why", g.why));
+    const box = el ("div", "checks");
+    for (const [id, title, todo, expect, tag] of g.checks) {
+      const c = el ("article", "check"); c.dataset.id = id;
+      const h = el ("h3", null, title); if (tag) h.append (el ("span", "tag", tag));
+      const exp = el ("p", "expect"); exp.append (el ("b", null, "Expect: "), document.createTextNode (expect));
+      const row = el ("div", "row");
+      const choices = el ("div", "choices"); choices.setAttribute ("role", "group"); choices.setAttribute ("aria-label", "Result");
+      for (const [v, label] of [["works", "Works"], ["problem", "Problem"], ["skip", "Skipped"]]) {
+        const b = el ("button", null, label); b.type = "button"; b.dataset.v = v; b.setAttribute ("aria-pressed", "false");
+        b.addEventListener ("click", () => mark (id, v));
+        choices.append (b);
+      }
+      const note = el ("textarea"); note.id = "note-" + id; note.rows = 1; note.placeholder = "What you saw";
+      note.addEventListener ("input", () => queueNote (id, note.value));
+      row.append (choices, note);
+      c.append (h, el ("p", "do", todo), exp, row);
+      box.append (c);
+    }
+    s.append (box); list.append (s);
+  }
+  refresh();
+}
+
+function refresh() {
+  let ok = 0, bad = 0, skip = 0;
+  for (const c of document.querySelectorAll (".check")) {
+    const r = results.get (c.dataset.id) || {};
+    c.dataset.status = r.status || "";
+    for (const b of c.querySelectorAll (".choices button")) b.setAttribute ("aria-pressed", String (b.dataset.v === r.status));
+    const note = c.querySelector ("textarea");
+    if (document.activeElement !== note) note.value = r.note || "";
+    if (r.status === "works") ok++; else if (r.status === "problem") bad++; else if (r.status === "skip") skip++;
+    c.hidden = (filter === "left" && r.status) || (filter === "problems" && r.status !== "problem");
+  }
+  const n = all.length, left = n - ok - bad - skip;
+  const pct = x => (100 * x / n) + "%";
+  const m = document.querySelector (".meter");
+  m.querySelector (".m-ok").style.width = pct (ok); m.querySelector (".m-bad").style.width = pct (bad); m.querySelector (".m-skip").style.width = pct (skip);
+  const counts = document.getElementById ("counts");
+  counts.replaceChildren (el ("span", "c-ok", ok + " work"), el ("span", "c-bad", bad + " problems"), el ("span", null, skip + " skipped"), el ("span", null, left + " left of " + n));
+}
+
+function setFilter (f) {
+  filter = f;
+  for (const [id, v] of [["show-all", "all"], ["show-left", "left"], ["show-problems", "problems"]])
+    document.getElementById (id).setAttribute ("aria-pressed", String (v === f));
+  refresh();
+}
+document.getElementById ("show-all").onclick = () => setFilter ("all");
+document.getElementById ("show-left").onclick = () => setFilter ("left");
+document.getElementById ("show-problems").onclick = () => setFilter ("problems");
+
+function saveState (text) { document.getElementById ("save-state").textContent = text; }
+
+async function write (id) {
+  if (! db) { saveState ("Not saved: sign in to keep marks"); return; }
+  const r = results.get (id) || {};
+  try { saveState ("Saving"); await db.doc ("results/" + id).set ({ status: r.status || "", note: r.note || "", at: new Date().toISOString() }); saveState ("Saved"); }
+  catch (e) { saveState ("Not saved: " + (e && e.code ? e.code : "try again")); }
+}
+
+function mark (id, v) {
+  const r = { ...(results.get (id) || {}) };
+  r.status = r.status === v ? "" : v;   // a second click clears it
+  results.set (id, r); refresh(); write (id);
+}
+
+const noteTimers = new Map();
+function queueNote (id, text) {
+  results.set (id, { ...(results.get (id) || {}), note: text });
+  clearTimeout (noteTimers.get (id));
+  noteTimers.set (id, setTimeout (() => write (id), 700));
+}
+
+render();
+
+(async () => {
+  const timer = setTimeout (() => saveState ("Marks are not being saved here"), 10000);
+  try {
+    db = await window.claude?.use?.("db");
+    if (! db) { clearTimeout (timer); saveState ("Marks are not being saved here"); return; }
+    db.collection ("results").onSnapshot (snap => {
+      clearTimeout (timer);
+      for (const d of snap.docs) { const v = d.data(); results.set (d.id, { status: v.status || "", note: v.note || "" }); }
+      saveState ("Saved"); refresh();
+    }, () => { clearTimeout (timer); saveState ("Marks could not be loaded"); });
+  } catch { clearTimeout (timer); saveState ("Marks are not being saved here"); }
+})();
+</script>
